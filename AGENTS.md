@@ -102,23 +102,8 @@ read-only contract 확인은 허용한다: `roborev version --json`, 각 command
 
 ### 역할 분담
 
-- 메인 에이전트는 coordinator 역할을 맡는다. 요구사항 해석, 분석, 설계, 작업 범위 결정, 모호성 해소, 복잡한 디버깅, cross-cutting 변경 판단 및 최종 의사결정을 담당한다.
-- 복잡하거나 모호한 설계, 여러 계층에 걸친 변경, 중요한 기술 선택이 필요한 경우 `architect`에 분석과 설계를 위임한다.
-- 요구사항, 설계 및 구현 방향이 충분히 확정된 작업은 실제 코드 수정을 `worker`에 우선 위임한다.
-- `worker`는 명확히 정의된 기능 구현, 파일 수정, 단순 리팩터링, 이미 원인이 확인된 버그 수정, 테스트 작성 및 관련 검증 실행을 담당한다.
-- 의미 있는 구현이 끝나면 비단순 변경은 `reviewer`를 최종 품질 게이트로 사용한다.
-- `reviewer`가 material finding을 보고하면 해당 finding을 검증한 뒤 `worker`에 수정시키고 다시 `reviewer`로 검토한다. 중대한 문제가 남지 않을 때까지 이 루프를 반복한다.
-- `worker`가 작업 중 새로운 아키텍처 결정, 모호한 제품 판단, 보안상 중요한 선택, 예상하지 못한 cross-cutting 영향 또는 복잡한 동시성/상태 문제를 발견하면 임의로 결정하지 말고 메인 에이전트에 반환한다.
-- `architect`와 `reviewer`는 코드를 수정하지 않는다.
-
-### 모델 및 비용 사용 원칙
-
-- 실제 모델과 reasoning effort 설정의 source of truth는 `.codex/config.toml` 및 `.codex/agents/*.toml`이다. 이 문서에서 해당 값을 임의로 덮어쓰지 않는다.
-- Sol 계열 메인 에이전트는 분석, 설계, 어려운 판단, 복잡한 디버깅 및 최종 검토처럼 높은 추론 품질이 필요한 작업에 집중한다.
-- 이미 방향이 정해진 일상적인 구현 작업을 메인 에이전트가 직접 수행하지 말고 가능한 경우 `worker`에 위임한다.
-- 단순한 한두 줄 수정이나 매우 작은 저위험 작업까지 무조건 subagent를 생성하지 않는다. 위임 오버헤드보다 이득이 있을 때 사용한다.
-- 동일 파일 또는 강하게 겹치는 코드 영역을 여러 write-capable agent가 동시에 수정하지 않는다.
-- 병렬화는 서로 독립적이고 충돌 가능성이 낮은 작업에만 사용한다.
+- 독립적인 작업만 위임한다. 동일한 코드와 빌드 상태를 동시에 바꾸지 않는다. 분석과 검토는 읽기 전용으로 진행하고, 구현 중 발견한 설계·보안·동시성 판단은 메인이 맡는다.
+- 비단순 변경은 내부 검토를 거친다. 중대한 지적은 재현하고 수정 후 다시 검증한다. 메인이 통합 결과와 남은 위험을 확인한다.
 
 ### 위임 작업 작성 규칙
 
@@ -161,3 +146,9 @@ read-only contract 확인은 허용한다: `roborev version --json`, 각 command
 - child process는 context cancellation, timeout, stdout/stderr 분리, bounded buffering 및 cleanup을 지원해야 한다.
 - browser 연결 종료만으로 RoboRev background job을 cancel하지 않는다.
 - 자동 테스트에서는 deterministic fake RoboRev, fixture, source/contract inspection만 사용한다. 실제 RoboRev review job은 사용자가 명시적으로 요청한 외부 gate에서만 실행한다.
+
+## 작업 범위와 검증
+
+Codex 모델과 추론 강도는 실행 환경의 설정과 역할 파일을 따른다.
+
+리뷰 상태 표시를 바꾸면 합성 결과로 대기, 실패, 완료 전환을 확인한다. 실제 외부 리뷰를 실행했는지와 화면에서 재현한 상태를 구분한다.
